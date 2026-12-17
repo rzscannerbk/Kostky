@@ -134,7 +134,7 @@ function zacniMichat(tresem) {
     k.telo.angularVelocity.set(mezi(-16, 16), mezi(-16, 16), mezi(-16, 16)); });
   spust();
 }
-/* dvojí ťuknutí = tři šestky: let se spočítá dopředu a stěny se přeznačí tak, aby nahoře skončila šestka */
+/* ťuknutí třemi prsty = tři šestky: let se spočítá dopředu a stěny se přeznačí tak, aby nahoře skončila šestka */
 let sestky = false, nahravka = null, prehravka = null, snimekHry = 0;
 function pripravSestky() {
   nahravka = { kroky: [], zvuky: [], hotovo: false };
@@ -386,13 +386,19 @@ if (trebaPovolit) povol(false); // dříve udělené povolení projde bez ťuknu
 else addEventListener('devicemotion', pohyb);
 navod();
 
-let prvniTuk = -1e9;
-$('stul').addEventListener('pointerup', () => {
-  odemkniZvuk();
-  const ted = performance.now();
-  if (stav === 'micha' && ted - prvniTuk < 500) { sestky = true; return; }
-  if (stav === 'klid') { prvniTuk = ted; sestky = false; zacniMichat(false); }
+const prsty = new Set();
+let pocetPrstu = 0;
+$('stul').addEventListener('pointerdown', e => {
+  if (e.isPrimary) { prsty.clear(); pocetPrstu = 0; }
+  prsty.add(e.pointerId);
+  if (++pocetPrstu === 3 && stav === 'klid') { sestky = true; zacniMichat(false); }
 });
+function prstPryc(e) {
+  if (!prsty.delete(e.pointerId) || prsty.size) return;
+  if (e.type === 'pointerup' && pocetPrstu < 3 && stav === 'klid') { sestky = false; zacniMichat(false); }
+}
+$('stul').addEventListener('pointerup', e => { odemkniZvuk(); prstPryc(e); });
+$('stul').addEventListener('pointercancel', prstPryc);
 addEventListener('touchend', odemkniZvuk, { passive: true });
 addEventListener('keydown', e => { if ((e.code === 'Space' || e.code === 'Enter') && e.target.tagName !== 'BUTTON') { e.preventDefault(); odemkniZvuk(); zacniMichat(false); } });
 
