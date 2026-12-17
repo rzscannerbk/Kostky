@@ -315,13 +315,20 @@ addEventListener('resize', rozmer);
 addEventListener('orientationchange', () => setTimeout(rozmer, 250));
 
 /* ---------- zvuk ---------- */
-let zvuk = null, sum = null, ztlumeno = false, posledniCvak = 0;
+let zvuk = null, vystup = null, sum = null, ztlumeno = false, posledniCvak = 0;
 try { ztlumeno = localStorage.getItem('kostky-ticho') === '1'; } catch {}
 function odemkniZvuk() {
   const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
-  if (!zvuk) { zvuk = new A(); sum = zvuk.createBuffer(1, zvuk.sampleRate * .08, zvuk.sampleRate);
+  // bez tohoto iPhone v tichém režimu zvuk stránky ztlumí
+  try { if (navigator.audioSession) navigator.audioSession.type = ztlumeno ? 'auto' : 'playback'; } catch {}
+  if (!zvuk) { zvuk = new A();
+    vystup = zvuk.createDynamicsCompressor(); vystup.threshold.value = -10; vystup.ratio.value = 8;
+    vystup.attack.value = .001; vystup.release.value = .06; vystup.connect(zvuk.destination); sum = zvuk.createBuffer(1, zvuk.sampleRate * .08, zvuk.sampleRate);
     const d = sum.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / d.length * 9); }
-  if (zvuk.state !== 'running') zvuk.resume().catch(() => {});
+  if (zvuk.state !== 'running') {
+    zvuk.resume().catch(() => {});
+    const s = zvuk.createBufferSource(); s.buffer = zvuk.createBuffer(1, 1, zvuk.sampleRate); s.connect(vystup); s.start(); // odemknutí v Safari
+  }
 }
 function cvak(sila, oKostku) {
   if (nahravka) { nahravka.zvuky.push([nahravka.kroky.length, sila, oKostku]); return; }
@@ -330,15 +337,19 @@ function cvak(sila, oKostku) {
   const s = zvuk.createBufferSource(), f = zvuk.createBiquadFilter(), g = zvuk.createGain();
   s.buffer = sum; f.type = 'bandpass'; f.Q.value = oKostku ? 5 : 1.4;
   f.frequency.value = (oKostku ? 2700 : 620) * (.85 + Math.random() * .3);
-  g.gain.value = Math.min(1, sila / 13) * (oKostku ? 1.1 : 1.5);
-  s.connect(f).connect(g).connect(zvuk.destination); s.start();
+  g.gain.value = Math.min(1, sila / 13) * (oKostku ? 3.5 : 3);
+  s.connect(f).connect(g).connect(vystup); s.start();
+  const o = zvuk.createOscillator(), h = zvuk.createGain(), f0 = (oKostku ? 1250 : 210) * (.9 + Math.random() * .2); // tělo úderu
+  o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * .6, t + .05);
+  h.gain.setValueAtTime(Math.min(1, sila / 13) * (oKostku ? .3 : .55), t); h.gain.exponentialRampToValueAtTime(.001, t + (oKostku ? .035 : .08));
+  o.connect(h).connect(vystup); o.start(t); o.stop(t + .09);
 }
 function ton(i) {
   if (ztlumeno || !zvuk || zvuk.state !== 'running') return;
   const t = zvuk.currentTime, o = zvuk.createOscillator(), g = zvuk.createGain();
   o.type = 'triangle'; o.frequency.value = [392, 494, 587][i];
-  g.gain.setValueAtTime(.13, t); g.gain.exponentialRampToValueAtTime(.001, t + .22);
-  o.connect(g).connect(zvuk.destination); o.start(t); o.stop(t + .24);
+  g.gain.setValueAtTime(.3, t); g.gain.exponentialRampToValueAtTime(.001, t + .22);
+  o.connect(g).connect(vystup); o.start(t); o.stop(t + .24);
 }
 function ukazZvuk() { $('zvuk').setAttribute('aria-pressed', String(!ztlumeno)); $('zvuk').setAttribute('aria-label', ztlumeno ? 'Zapnout zvuk' : 'Vypnout zvuk'); }
 $('zvuk').onclick = () => { ztlumeno = !ztlumeno; try { localStorage.setItem('kostky-ticho', ztlumeno ? '1' : '0'); } catch {} odemkniZvuk(); ukazZvuk(); };
@@ -381,7 +392,8 @@ async function povol(gesto) {
   if (povoleni === 'dano') addEventListener('devicemotion', pohyb);
   navod();
 }
-$('povolit').onclick = () => { odemkniZvuk(); povol(true); };
+$('povolit').onclick = () => { odemkniZvuk(); povol(true).then(odemkniZvuk); }; // dialog zvuk přeruší, proto znovu
+document.addEventListener('visibilitychange', () => { if (!document.hidden && zvuk) odemkniZvuk(); });
 if (trebaPovolit) povol(false); // dříve udělené povolení projde bez ťuknutí
 else addEventListener('devicemotion', pohyb);
 navod();
