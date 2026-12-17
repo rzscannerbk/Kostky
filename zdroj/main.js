@@ -252,7 +252,11 @@ function naPodlahu(nx, ny) {
   return v.multiplyScalar(-camera.position.y / v.y).add(camera.position);
 }
 function rozmer() {
-  const w = innerWidth, h = innerHeight;
+  const w = innerWidth;
+  // z plochy iPhonu bývá innerHeight kratší než displej a dole by zůstal pruh
+  const zPlochy = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  const h = zPlochy && innerHeight > w ? Math.max(innerHeight, screen.height) : innerHeight;
+  document.documentElement.style.setProperty('--h', h + 'px');
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   const naSirku = w > h;
@@ -261,7 +265,7 @@ function rozmer() {
   const vzd = naSirku ? polovina / t : polovina / (t * camera.aspect);
   camera.position.set(0, vzd * .97, vzd * .24);
   camera.lookAt(0, 0, 0); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-  const dole = naSirku ? -.92 : -1 + 2 * Math.min(.36, 250 / h);
+  const dole = naSirku ? -.92 : -1 + 2 * Math.min(.38, (215 + h - innerHeight) / h);
   const A = naPodlahu(-1, dole), B = naPodlahu(0, naSirku ? .8 : .74);
   pole.x = Math.max(1.8, Math.min(-A.x - .12, naSirku ? 3.4 : 9)); pole.z1 = A.z; pole.z0 = Math.max(B.z, A.z - 8);
   steny[0].position.set(-pole.x, 0, 0); steny[1].position.set(pole.x, 0, 0);
@@ -338,8 +342,8 @@ function navod() {
   $('povolit').hidden = !(trebaPovolit && povoleni === 'ceka' && isSecureContext);
   $('navod').textContent = povoleni === 'ne' ? 'Pohyb je zakázaný. Házej ťuknutím, nebo aplikaci zavři a znovu otevři.'
     : !isSecureContext ? 'Třesení funguje jen z adresy https. Zatím házej ťuknutím.'
-    : pohybJde || povoleni === 'dano' ? 'Zatřes telefonem, nebo ťukni na stůl'
-    : 'Ťukni na stůl';
+    : '';
+  $('navod').hidden = !$('navod').textContent;
 }
 async function povol(gesto) {
   try { const r = await DeviceMotionEvent.requestPermission(); povoleni = r === 'granted' ? 'dano' : gesto ? 'ne' : 'ceka'; }
