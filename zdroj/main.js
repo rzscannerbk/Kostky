@@ -134,6 +134,32 @@ function zacniMichat(tresem) {
     k.telo.angularVelocity.set(mezi(-16, 16), mezi(-16, 16), mezi(-16, 16)); });
   spust();
 }
+/* dvojí ťuknutí = tři šestky: let se spočítá dopředu a stěny se přeznačí tak, aby nahoře skončila šestka */
+let sestky = false, nahravka = null, prehravka = null, snimekHry = 0;
+function pripravSestky() {
+  nahravka = { kroky: [], zvuky: [], hotovo: false };
+  for (let n = 0; n < 4000 && !nahravka.hotovo; n++) {
+    krok(DT);
+    nahravka.kroky.push(kostky.map(({ telo }) => [telo.position.clone(), telo.quaternion.clone()]));
+  }
+  const n = nahravka; nahravka = null;
+  const sest = OSY[STENY.indexOf(6)];
+  kostky.forEach(({ telo }, i) => {
+    let nahore = OSY[0], nej = -2;
+    for (const o of OSY) { const y = telo.quaternion.vmult(o).y; if (y > nej) { nej = y; nahore = o; } }
+    const zmena = new C.Quaternion();
+    if (sest.dot(nahore) < -.5) zmena.setFromAxisAngle(new C.Vec3(0, 1, 0), Math.PI);
+    else zmena.setFromVectors(sest, nahore);
+    for (const k of n.kroky) k[i][1] = k[i][1].mult(zmena);
+  });
+  prehravka = n; snimekHry = 0; stav = 'leti';
+  prehraj(); // kostky hned zpět na začátek letu, jinak probliknou v cíli
+}
+function prehraj() {
+  prehravka.kroky[snimekHry].forEach(([p, q], i) => { kostky[i].telo.position.copy(p); kostky[i].telo.quaternion.copy(q); });
+  for (const z of prehravka.zvuky) if (z[0] === snimekHry) cvak(z[1], z[2]);
+  if (++snimekHry >= prehravka.kroky.length) { prehravka = null; dopadlo(); }
+}
 function pust() {
   stav = 'leti'; casStavu = 0; klidne = 0; zachrana = 3.2;
   svet.gravity.set(0, -32, 0);
@@ -143,8 +169,10 @@ function pust() {
     telo.velocity.set(Math.sin(smer) * 13 + mezi(-3, 3), mezi(-3, 2), -mezi(9, 15));
     telo.angularVelocity.set(mezi(-24, -8), mezi(-14, 14), mezi(-18, 18));
   });
+  if (sestky) { sestky = false; pripravSestky(); }
 }
 function krok(dt) {
+  if (prehravka) return prehraj();
   casStavu += dt;
   if (stav === 'micha') {
     const zc = pole.z1 - 1.6;
@@ -202,6 +230,7 @@ function krok(dt) {
 
 let casovace = [];
 function dopadlo() {
+  if (nahravka) { nahravka.hotovo = true; return; }
   stav = 'soucet'; hodu++;
   kostky.forEach(({ telo }) => { telo.velocity.setZero(); telo.angularVelocity.setZero(); });
   const serazene = [...kostky].sort((p, q) => p.telo.position.x - q.telo.position.x);
@@ -295,6 +324,7 @@ function odemkniZvuk() {
   if (zvuk.state !== 'running') zvuk.resume().catch(() => {});
 }
 function cvak(sila, oKostku) {
+  if (nahravka) { nahravka.zvuky.push([nahravka.kroky.length, sila, oKostku]); return; }
   if (ztlumeno || !zvuk || zvuk.state !== 'running' || sila < 1.2) return;
   const t = zvuk.currentTime; if (t - posledniCvak < .022) return; posledniCvak = t;
   const s = zvuk.createBufferSource(), f = zvuk.createBiquadFilter(), g = zvuk.createGain();
@@ -356,7 +386,13 @@ if (trebaPovolit) povol(false); // dříve udělené povolení projde bez ťuknu
 else addEventListener('devicemotion', pohyb);
 navod();
 
-$('stul').addEventListener('pointerup', () => { odemkniZvuk(); zacniMichat(false); });
+let prvniTuk = -1e9;
+$('stul').addEventListener('pointerup', () => {
+  odemkniZvuk();
+  const ted = performance.now();
+  if (stav === 'micha' && ted - prvniTuk < 500) { sestky = true; return; }
+  if (stav === 'klid') { prvniTuk = ted; sestky = false; zacniMichat(false); }
+});
 addEventListener('touchend', odemkniZvuk, { passive: true });
 addEventListener('keydown', e => { if ((e.code === 'Space' || e.code === 'Enter') && e.target.tagName !== 'BUTTON') { e.preventDefault(); odemkniZvuk(); zacniMichat(false); } });
 
@@ -364,5 +400,5 @@ rozmer();
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 /* pro testy: hod bez čekání na obrazovku */
-window.__test = { rozmer, kresli, krok, pole, kostky, stav: () => stav, nula() { casovace.forEach(clearTimeout); stav = 'klid'; }, zacni: zacniMichat,
+window.__test = { rozmer, kresli, krok, pole, kostky, stav: () => stav, nula() { casovace.forEach(clearTimeout); stav = 'klid'; }, sestky() { sestky = true; }, zacni: zacniMichat,
   hod() { casovace.forEach(clearTimeout); stav = 'klid'; zacniMichat(false); let n = 0; while (stav !== 'soucet' && n < 4000) { krok(DT); n++; } casovace.forEach(clearTimeout); return { ...window.__posledni, n, ok: stav === 'soucet' }; } };
