@@ -1,0 +1,6 @@
+{
+  "name": "kostky",
+  "private": true,
+  "scripts": { "build": "node zdroj/build.mjs" },
+  "devDependencies": { "three": "0.180.0", "cannon-es": "0.20.0", "esbuild": "0.28.2" }
+}

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kostky</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kostky">
+<meta name="theme-color" content="#4a101c">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;background:#4a101c;color:#f6ecd6;
+  font-family:ui-rounded,"SF Pro Rounded",system-ui,"Segoe UI",sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#stul{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.stin{position:fixed;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 40%,transparent 45%,rgba(24,2,8,.55) 100%)}
+.dole{position:fixed;left:0;right:0;bottom:0;pointer-events:none;text-align:center;
+  padding:0 20px max(18px,calc(env(safe-area-inset-bottom) - 6px))}
+#rozpis{font-size:24px;font-weight:600;min-height:30px;color:#eac3ae;font-variant-numeric:tabular-nums}
+#soucet{font-size:128px;line-height:1;height:128px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;
+  text-shadow:0 3px 14px rgba(20,0,6,.45)}
+.dole>p{font-size:17px;line-height:1.35;color:#f0d3c2;margin-top:8px;text-wrap:balance}
+#rozpis,#soucet,.dole>p{transition:opacity .18s}
+.hazi #rozpis,.hazi #soucet,.hazi .dole>p{opacity:0}
+#povolit{pointer-events:auto;font-family:inherit;font-weight:700;font-size:19px;line-height:1;color:#4a101c;background:#f6ecd6;border:0;border-radius:16px;
+  padding:18px 28px;margin-bottom:8px;cursor:pointer}
+#povolit:active{transform:scale(.97)}
+#zvuk{position:fixed;right:calc(env(safe-area-inset-right) + 10px);top:calc(env(safe-area-inset-top) + 8px);
+  width:48px;height:48px;border:0;background:none;color:#f6ecd6;opacity:.8;cursor:pointer;display:grid;place-items:center}
+#zvuk svg{width:26px;height:26px}
+#zvuk[aria-pressed=true] .kriz,#zvuk[aria-pressed=false] .vlny{display:none}
+button:focus-visible{outline:3px solid #f6ecd6;outline-offset:3px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media (orientation:landscape){
+  .dole{left:auto;width:30%;padding-right:max(16px,env(safe-area-inset-right))}
+  #soucet{font-size:104px;height:104px}
+}
+</style>
+</head>
+<body>
+<canvas id="stul" aria-label="Stůl se třemi kostkami, ťuknutím hodíš"></canvas>
+<div class="stin"></div>
+<button id="zvuk" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.500z" fill="currentColor"/><path class="vlny" d="M15.500 9a4.200 4.200 0 0 1 0 6M18.300 6.500a8 8 0 0 1 0 11"/><path class="kriz" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
+<div class="dole">
+  <div id="rozpis"></div>
+  <div id="soucet"></div>
+  <button id="povolit" hidden>Povolit třesení</button>
+  <p id="navod"></p>
+</div>
+<div id="hlas" class="sr" role="status"></div>
+<script>/*JS*/</script>
+</body>
+</html>
